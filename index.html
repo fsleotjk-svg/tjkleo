@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>FF Sensitivity AUTO 2026</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body{
+margin:0;
+font-family:Arial,Helvetica,sans-serif;
+background:linear-gradient(135deg,#020617,#0f172a);
+color:#fff;
+}
+.container{max-width:440px;margin:20px auto;padding:15px;}
+h1{text-align:center;color:#38bdf8;}
+.card{
+background:#020617;
+border-radius:14px;
+padding:18px;
+box-shadow:0 0 20px rgba(56,189,248,.45);
+}
+input,select,button{
+width:100%;
+padding:12px;
+margin-top:10px;
+border-radius:10px;
+border:none;
+font-size:15px;
+}
+input,select{
+background:#020617;
+color:#fff;
+border:1px solid #38bdf8;
+}
+button{
+background:#38bdf8;
+color:#000;
+font-weight:bold;
+cursor:pointer;
+}
+button.copy{background:#22c55e;margin-top:10px;}
+.result{margin-top:15px;line-height:1.7;font-size:15px;}
+</style>
+</head>
+
+<body>
+<div class="container">
+<h1>FF AUTO SENSI 2026</h1>
+
+<div class="card">
+<input id="model" placeholder="Write phone model">
+
+<select id="hs">
+<option value="80">Headshot 80%</option>
+<option value="85">Headshot 85%</option>
+<option value="90">Headshot 90%</option>
+<option value="93">Headshot 93%</option>
+<option value="97">Headshot 97%</option>
+</select>
+
+<select id="aim">
+<option value="90">Aim 90%</option>
+<option value="95">Aim 95%</option>
+<option value="100">Aim 100%</option>
+</select>
+
+<select id="recoil">
+<option value="0">Recoil 0%</option>
+<option value="2">Recoil 2%</option>
+<option value="5">Recoil 5%</option>
+</select>
+
+<select id="fire">
+<option value="40">Fire Button 40%</option>
+<option value="46">Fire Button 46%</option>
+<option value="49">Fire Button 49%</option>
+<option value="52">Fire Button 52%</option>
+</select>
+
+<button onclick="generate()">AUTO GENERATE</button>
+
+<div class="result" id="out"></div>
+<button class="copy" onclick="copyText()">COPY</button>
+</div>
+</div>
+
+<script>
+// Простой hash для строки
+function hashCode(str){
+    let h = 0;
+    for(let i=0;i<str.length;i++){
+        h = (h << 5) - h + str.charCodeAt(i);
+        h |= 0;
+    }
+    return Math.abs(h);
+}
+
+// Простой генератор псевдослучайных чисел
+function seededRandom(seed) {
+    let x = Math.sin(seed++) * 10000;
+    return x - Math.floor(x);
+}
+
+// Ограничение в диапазон 0–200
+function clamp(v, min = 0, max = 200){
+    return Math.max(min, Math.min(max, Math.round(v)));
+}
+
+function generate(){
+    let model  = (document.getElementById("model").value || "device").trim().toLowerCase();
+    let hs     = parseInt(document.getElementById("hs").value);
+    let aim    = parseInt(document.getElementById("aim").value);
+    let recoil = parseInt(document.getElementById("recoil").value);
+    let fire   = document.getElementById("fire").value;
+
+    // Уникальный seed (модель + время, чтобы каждый раз было немного по-разному)
+    let now = new Date();
+    let timeSeed = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+    let seedString = model + timeSeed;
+    let baseSeed = hashCode(seedString);
+
+    let randState = baseSeed;
+    let rand1 = (seededRandom(randState++) - 0.5) * 30;  // ±15
+    let rand2 = (seededRandom(randState++) - 0.5) * 20;  // ±10
+    let rand3 = (seededRandom(randState++) - 0.5) * 16;  // ±8
+    let rand4 = (seededRandom(randState++) - 0.5) * 24;  // ±12
+
+    // Базовое значение теперь в разумном диапазоне 100–160
+    let deviceBase = 100 + (hashCode(model) % 61);  // 100–160
+
+    // Шаг уменьшения для прицелов
+    let stepBase = 8 + (hashCode(model) % 9);      // 8–16
+
+    // Влияние выбранных параметров
+    let hsBonus  = (hs - 80) * 1.8;   // от 0 до ~30
+    let aimBonus = (aim - 90) * 1.4;  // от 0 до ~14
+    let recPenalty = recoil * 6;      // 0, 12 или 30
+
+    // Расчёт General в диапазоне примерно 90–190
+    let General = clamp(deviceBase + hsBonus + aimBonus - recPenalty + rand1, 0, 200);
+
+    // Последовательное снижение для прицелов
+    let RedDot  = clamp(General - stepBase + rand2, 0, 200);
+    let Scope2x = clamp(RedDot  - stepBase + rand3, 0, 200);
+    let Scope4x = clamp(Scope2x - stepBase + rand4, 0, 200);
+    let AWM     = clamp(Scope4x - stepBase * 1.2 + rand2, 0, 200);
+
+    // Free Look обычно выше General
+    let Look    = clamp(General + 20 + stepBase + rand3, 0, 200);
+
+    window.finalText =
+        "DEVICE: " + model.toUpperCase() + "\n" +
+        "General: " + General + "\n" +
+        "Red Dot: " + RedDot + "\n" +
+        "2x Scope: " + Scope2x + "\n" +
+        "4x Scope: " + Scope4x + "\n" +
+        "AWM Scope: " + AWM + "\n" +
+        "Free Look: " + Look + "\n" +
+        "Fire Button: " + fire + "%";
+
+    document.getElementById("out").innerHTML =
+        "General: <b>" + General + "</b><br>" +
+        "Red Dot: <b>" + RedDot + "</b><br>" +
+        "2x Scope: <b>" + Scope2x + "</b><br>" +
+        "4x Scope: <b>" + Scope4x + "</b><br>" +
+        "AWM Scope: <b>" + AWM + "</b><br>" +
+        "Free Look: <b>" + Look + "</b><br>" +
+        "Fire Button: <b>" + fire + "%</b>";
+}
+
+function copyText(){
+    navigator.clipboard.writeText(window.finalText).then(() => {
+        alert("Copied to clipboard!");
+    }).catch(() => {
+        alert("Copy failed");
+    });
+}
+</script>
+</body>
+</html>
